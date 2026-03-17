@@ -1,0 +1,16 @@
+package com.eyewear.common.constant;
+
+public enum OrderStatus {
+    PENDING,
+    WAITING_PRESCRIPTION_REVIEW,
+    PRESCRIPTION_NEEDS_UPDATE,
+    CONFIRMED,
+    PROCESSING,
+    WAITING_FOR_RESTOCK,
+    READY_TO_SHIP,
+    SHIPPING,
+    COMPLETED,
+    CANCELLED,
+    RETURN_REQUESTED,
+    REFUNDED
+}

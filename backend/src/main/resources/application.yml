@@ -1,0 +1,13 @@
+spring:
+  application:
+    name: online-eyewear-system
+  profiles:
+    active: dev
+
+server:
+  port: 8080
+
+app:
+  jwt:
+    secret: dGhpc0lzQVZlcnlMb25nU2VjcmV0S2V5Rm9yVGhlT25saW5lRXlld2VhclN5c3RlbQ==
+    expiration: 8640000

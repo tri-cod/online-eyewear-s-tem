@@ -1,0 +1,2260 @@
+openapi: 3.0.3
+info:
+  title: Online Eyewear System API
+  version: 1.0.0
+  description: |
+    Detailed OpenAPI specification for the Online Eyewear System graduation project.
+
+    Main domains:
+      - Authentication and profile
+      - Product catalog and categories
+      - Addresses
+      - Prescription upload and review
+      - Cart and checkout
+      - Orders and order tracking
+      - Staff workflows
+      - Manager product and promotion management
+      - Admin user management
+
+    Suggested roles:
+      - CUSTOMER
+      - SALES_STAFF
+      - OPERATIONS_STAFF
+      - MANAGER
+      - ADMIN
+
+servers:
+  - url: http://localhost:8080/api
+    description: Local development server
+
+tags:
+  - name: Auth
+  - name: Categories
+  - name: Products
+  - name: Addresses
+  - name: Prescriptions
+  - name: Cart
+  - name: Orders
+  - name: Staff Orders
+  - name: Manager Products
+  - name: Manager Promotions
+  - name: Manager Dashboard
+  - name: Admin Users
+  - name: Health
+
+security:
+  - bearerAuth: []
+
+paths:
+  /health:
+    get:
+      tags: [Health]
+      summary: Health check
+      security: []
+      responses:
+        '200':
+          description: Service is healthy
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseHealth'
+              example:
+                success: true
+                message: Service is running
+                data:
+                  status: UP
+                  timestamp: '2026-03-15T10:00:00'
+
+  /auth/register:
+    post:
+      tags: [Auth]
+      summary: Register a new customer account
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+            example:
+              fullName: Nguyen Van A
+              email: a@gmail.com
+              password: '123456'
+              phone: '0901234567'
+      responses:
+        '201':
+          description: Register successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseRegister'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
+          description: Email already exists
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                success: false
+                message: Email already exists
+                errors:
+                  - field: email
+                    message: Email already exists
+
+  /auth/login:
+    post:
+      tags: [Auth]
+      summary: Login with email and password
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+            example:
+              email: a@gmail.com
+              password: '123456'
+      responses:
+        '200':
+          description: Login successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseLogin'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /auth/me:
+    get:
+      tags: [Auth]
+      summary: Get current authenticated user profile
+      responses:
+        '200':
+          description: Profile fetched
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseCurrentUser'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /categories:
+    get:
+      tags: [Categories]
+      summary: Get all active categories
+      security: []
+      responses:
+        '200':
+          description: Categories fetched
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseCategoryList'
+
+  /products:
+    get:
+      tags: [Products]
+      summary: Get paginated product list with filters
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/SizeParam'
+        - in: query
+          name: keyword
+          schema:
+            type: string
+          description: Search by product name, brand, sku
+        - in: query
+          name: categoryId
+          schema:
+            type: integer
+            format: int64
+          description: Filter by category id
+        - in: query
+          name: color
+          schema:
+            type: string
+          description: Filter by variant color
+        - in: query
+          name: sizeName
+          schema:
+            type: string
+          description: Filter by variant size
+        - in: query
+          name: gender
+          schema:
+            type: string
+            enum: [MEN, WOMEN, UNISEX]
+          description: Filter by gender
+        - in: query
+          name: frameMaterial
+          schema:
+            type: string
+          description: Filter by frame material
+        - in: query
+          name: shape
+          schema:
+            type: string
+          description: Filter by frame shape
+        - in: query
+          name: minPrice
+          schema:
+            type: number
+            format: double
+          description: Minimum effective price
+        - in: query
+          name: maxPrice
+          schema:
+            type: number
+            format: double
+          description: Maximum effective price
+        - in: query
+          name: sortBy
+          schema:
+            type: string
+            enum: [createdAt, name, price]
+          description: Sort field
+        - in: query
+          name: sortDir
+          schema:
+            type: string
+            enum: [asc, desc]
+          description: Sort direction
+      responses:
+        '200':
+          description: Products fetched
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseProductPage'
+
+  /products/{id}:
+    get:
+      tags: [Products]
+      summary: Get product detail by id
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/IdPathParam'
+      responses:
+        '200':
+          description: Product detail fetched
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseProductDetail'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /addresses:
+    post:
+      tags: [Addresses]
+      summary: Create a new address for current user
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateAddressRequest'
+      responses:
+        '201':
+          description: Address created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseAddress'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+
+  /addresses/my:
+    get:
+      tags: [Addresses]
+      summary: Get all addresses of current user
+      responses:
+        '200':
+          description: Addresses fetched
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseAddressList'
+
+  /addresses/{id}:
+    put:
+      tags: [Addresses]
+      summary: Update an existing address of current user
+      parameters:
+        - $ref: '#/components/parameters/IdPathParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateAddressRequest'
+      responses:
+        '200':
+          description: Address updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseAddress'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      tags: [Addresses]
+      summary: Delete an address of current user
+      parameters:
+        - $ref: '#/components/parameters/IdPathParam'
+      responses:
+        '200':
+          description: Address deleted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseNoData'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /prescriptions:
+    post:
+      tags: [Prescriptions]
+      summary: Submit prescription data manually
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreatePrescriptionRequest'
+      responses:
+        '201':
+          description: Prescription submitted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponsePrescription'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+    get:
+      tags: [Prescriptions]
+      summary: Get prescriptions of current user
+      responses:
+        '200':
+          description: Prescriptions fetched
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponsePrescriptionList'
+
+  /prescriptions/upload:
+    post:
+      tags: [Prescriptions]
+      summary: Upload prescription file
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: Accepted file types can be png, jpg, jpeg, pdf
+      responses:
+        '200':
+          description: Prescription file uploaded
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponsePrescriptionUpload'
+
+  /prescriptions/{id}:
+    get:
+      tags: [Prescriptions]
+      summary: Get prescription detail by id for current user
+      parameters:
+        - $ref: '#/components/parameters/IdPathParam'
+      responses:
+        '200':
+          description: Prescription detail fetched
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponsePrescriptionDetail'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /cart:
+    get:
+      tags: [Cart]
+      summary: Get current cart of authenticated user
+      responses:
+        '200':
+          description: Cart fetched
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseCart'
+
+  /cart/items:
+    post:
+      tags: [Cart]
+      summary: Add item to cart
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AddCartItemRequest'
+      responses:
+        '201':
+          description: Item added to cart
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseCartItemCreated'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+
+  /cart/items/{id}:
+    put:
+      tags: [Cart]
+      summary: Update cart item quantity
+      parameters:
+        - $ref: '#/components/parameters/IdPathParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateCartItemRequest'
+      responses:
+        '200':
+          description: Cart item updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseNoData'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      tags: [Cart]
+      summary: Remove item from cart
+      parameters:
+        - $ref: '#/components/parameters/IdPathParam'
+      responses:
+        '200':
+          description: Cart item removed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseNoData'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /orders/checkout:
+    post:
+      tags: [Orders]
+      summary: Checkout current cart and create order
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CheckoutRequest'
+      responses:
+        '201':
+          description: Order created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseCheckout'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+
+  /orders/my-orders:
+    get:
+      tags: [Orders]
+      summary: Get order history of current user
+      parameters:
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/SizeParam'
+        - in: query
+          name: status
+          schema:
+            $ref: '#/components/schemas/OrderStatus'
+          description: Optional order status filter
+      responses:
+        '200':
+          description: Orders fetched
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseMyOrderPage'
+
+  /orders/{id}:
+    get:
+      tags: [Orders]
+      summary: Get order detail by id
+      parameters:
+        - $ref: '#/components/parameters/IdPathParam'
+      responses:
+        '200':
+          description: Order detail fetched
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseOrderDetail'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /orders/{id}/cancel:
+    put:
+      tags: [Orders]
+      summary: Cancel an order of current user
+      parameters:
+        - $ref: '#/components/parameters/IdPathParam'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CancelOrderRequest'
+      responses:
+        '200':
+          description: Order cancelled
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseNoData'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+
+  /orders/{id}/return-request:
+    post:
+      tags: [Orders]
+      summary: Create a return request for completed order
+      parameters:
+        - $ref: '#/components/parameters/IdPathParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateReturnRequest'
+      responses:
+        '201':
+          description: Return request created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseReturnRequest'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+
+  /staff/orders:
+    get:
+      tags: [Staff Orders]
+      summary: Get staff order list
+      description: Accessible by SALES_STAFF, OPERATIONS_STAFF, MANAGER, ADMIN
+      parameters:
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/SizeParam'
+        - in: query
+          name: status
+          schema:
+            $ref: '#/components/schemas/OrderStatus'
+        - in: query
+          name: orderType
+          schema:
+            $ref: '#/components/schemas/OrderType'
+        - in: query
+          name: keyword
+          schema:
+            type: string
+          description: Search by order code, customer name, email
+      responses:
+        '200':
+          description: Staff orders fetched
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseStaffOrderPage'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /staff/orders/{id}/review-prescription:
+    put:
+      tags: [Staff Orders]
+      summary: Review prescription attached to an order
+      description: Accessible by SALES_STAFF, MANAGER, ADMIN
+      parameters:
+        - $ref: '#/components/parameters/IdPathParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReviewPrescriptionRequest'
+      responses:
+        '200':
+          description: Prescription reviewed successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseNoData'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /staff/orders/{id}/status:
+    put:
+      tags: [Staff Orders]
+      summary: Update order status by staff
+      description: Accessible by SALES_STAFF, OPERATIONS_STAFF, MANAGER, ADMIN
+      parameters:
+        - $ref: '#/components/parameters/IdPathParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateOrderStatusRequest'
+      responses:
+        '200':
+          description: Order status updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseNoData'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+
+  /staff/orders/{id}/confirm:
+    put:
+      tags: [Staff Orders]
+      summary: Confirm order
+      description: Accessible by SALES_STAFF, MANAGER, ADMIN
+      parameters:
+        - $ref: '#/components/parameters/IdPathParam'
+      responses:
+        '200':
+          description: Order confirmed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseNoData'
+
+  /manager/products:
+    get:
+      tags: [Manager Products]
+      summary: Get manager product list
+      description: Accessible by MANAGER, ADMIN
+      parameters:
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/SizeParam'
+        - in: query
+          name: keyword
+          schema:
+            type: string
+        - in: query
+          name: status
+          schema:
+            $ref: '#/components/schemas/ProductStatus'
+      responses:
+        '200':
+          description: Products fetched for manager
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseProductPage'
+    post:
+      tags: [Manager Products]
+      summary: Create a product with variants and images
+      description: Accessible by MANAGER, ADMIN
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateProductRequest'
+      responses:
+        '201':
+          description: Product created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseCreatedId'
+
+  /manager/products/{id}:
+    get:
+      tags: [Manager Products]
+      summary: Get product detail for manager
+      description: Accessible by MANAGER, ADMIN
+      parameters:
+        - $ref: '#/components/parameters/IdPathParam'
+      responses:
+        '200':
+          description: Product detail fetched
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseProductDetail'
+    put:
+      tags: [Manager Products]
+      summary: Update a product
+      description: Accessible by MANAGER, ADMIN
+      parameters:
+        - $ref: '#/components/parameters/IdPathParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateProductRequest'
+      responses:
+        '200':
+          description: Product updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseCreatedId'
+    delete:
+      tags: [Manager Products]
+      summary: Soft delete or deactivate product
+      description: Accessible by MANAGER, ADMIN
+      parameters:
+        - $ref: '#/components/parameters/IdPathParam'
+      responses:
+        '200':
+          description: Product deleted successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseNoData'
+
+  /manager/promotions:
+    get:
+      tags: [Manager Promotions]
+      summary: Get promotions
+      description: Accessible by MANAGER, ADMIN
+      parameters:
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/SizeParam'
+        - in: query
+          name: keyword
+          schema:
+            type: string
+        - in: query
+          name: status
+          schema:
+            type: string
+            enum: [ACTIVE, INACTIVE, EXPIRED]
+      responses:
+        '200':
+          description: Promotions fetched
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponsePromotionPage'
+    post:
+      tags: [Manager Promotions]
+      summary: Create promotion
+      description: Accessible by MANAGER, ADMIN
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreatePromotionRequest'
+      responses:
+        '201':
+          description: Promotion created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseCreatedId'
+
+  /manager/promotions/{id}:
+    put:
+      tags: [Manager Promotions]
+      summary: Update promotion
+      description: Accessible by MANAGER, ADMIN
+      parameters:
+        - $ref: '#/components/parameters/IdPathParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdatePromotionRequest'
+      responses:
+        '200':
+          description: Promotion updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseCreatedId'
+    delete:
+      tags: [Manager Promotions]
+      summary: Delete or deactivate promotion
+      description: Accessible by MANAGER, ADMIN
+      parameters:
+        - $ref: '#/components/parameters/IdPathParam'
+      responses:
+        '200':
+          description: Promotion deleted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseNoData'
+
+  /manager/dashboard:
+    get:
+      tags: [Manager Dashboard]
+      summary: Get dashboard summary metrics
+      description: Accessible by MANAGER, ADMIN
+      parameters:
+        - in: query
+          name: fromDate
+          schema:
+            type: string
+            format: date
+        - in: query
+          name: toDate
+          schema:
+            type: string
+            format: date
+      responses:
+        '200':
+          description: Dashboard data fetched
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseDashboard'
+
+  /admin/users:
+    get:
+      tags: [Admin Users]
+      summary: Get all users for administration
+      description: Accessible by ADMIN
+      parameters:
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/SizeParam'
+        - in: query
+          name: keyword
+          schema:
+            type: string
+          description: Search by name, email, phone
+        - in: query
+          name: role
+          schema:
+            $ref: '#/components/schemas/RoleName'
+        - in: query
+          name: status
+          schema:
+            $ref: '#/components/schemas/UserStatus'
+      responses:
+        '200':
+          description: Users fetched
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseAdminUserPage'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /admin/users/{id}/role:
+    put:
+      tags: [Admin Users]
+      summary: Update user role
+      description: Accessible by ADMIN
+      parameters:
+        - $ref: '#/components/parameters/IdPathParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateUserRoleRequest'
+      responses:
+        '200':
+          description: User role updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseNoData'
+
+  /admin/users/{id}/status:
+    put:
+      tags: [Admin Users]
+      summary: Update user status
+      description: Accessible by ADMIN
+      parameters:
+        - $ref: '#/components/parameters/IdPathParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateUserStatusRequest'
+      responses:
+        '200':
+          description: User status updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseNoData'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  parameters:
+    IdPathParam:
+      in: path
+      name: id
+      required: true
+      schema:
+        type: integer
+        format: int64
+      description: Resource identifier
+    PageParam:
+      in: query
+      name: page
+      schema:
+        type: integer
+        default: 0
+        minimum: 0
+      description: Zero-based page index
+    SizeParam:
+      in: query
+      name: size
+      schema:
+        type: integer
+        default: 10
+        minimum: 1
+        maximum: 100
+      description: Page size
+
+  responses:
+    BadRequest:
+      description: Validation failed or business rule violation
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+          example:
+            success: false
+            message: Validation failed
+            errors:
+              - field: quantity
+                message: Quantity must be greater than 0
+    Unauthorized:
+      description: Missing or invalid authentication token
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+          example:
+            success: false
+            message: Unauthorized
+            errors: []
+    Forbidden:
+      description: Current user does not have permission
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+          example:
+            success: false
+            message: Access denied
+            errors: []
+    NotFound:
+      description: Resource not found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+          example:
+            success: false
+            message: Resource not found
+            errors: []
+
+  schemas:
+    RoleName:
+      type: string
+      enum: [ADMIN, MANAGER, SALES_STAFF, OPERATIONS_STAFF, CUSTOMER]
+
+    UserStatus:
+      type: string
+      enum: [ACTIVE, INACTIVE, BANNED]
+
+    ProductStatus:
+      type: string
+      enum: [ACTIVE, INACTIVE]
+
+    VariantStatus:
+      type: string
+      enum: [ACTIVE, INACTIVE, OUT_OF_STOCK]
+
+    OrderType:
+      type: string
+      enum: [IN_STOCK, PRE_ORDER, PRESCRIPTION_ORDER]
+
+    OrderStatus:
+      type: string
+      enum:
+        - PENDING
+        - WAITING_PRESCRIPTION_REVIEW
+        - PRESCRIPTION_NEEDS_UPDATE
+        - CONFIRMED
+        - PROCESSING
+        - WAITING_FOR_RESTOCK
+        - READY_TO_SHIP
+        - SHIPPING
+        - COMPLETED
+        - CANCELLED
+        - RETURN_REQUESTED
+        - REFUNDED
+
+    PaymentStatus:
+      type: string
+      enum: [UNPAID, PAID, FAILED, REFUNDED]
+
+    ShippingStatus:
+      type: string
+      enum: [PENDING, PACKING, SHIPPING, DELIVERED, FAILED]
+
+    PrescriptionStatus:
+      type: string
+      enum: [SUBMITTED, APPROVED, REJECTED, NEED_MORE_INFO]
+
+    ReturnStatus:
+      type: string
+      enum: [REQUESTED, APPROVED, REJECTED, REFUNDED, DONE]
+
+    SortDirection:
+      type: string
+      enum: [asc, desc]
+
+    ApiResponseBase:
+      type: object
+      required: [success, message]
+      properties:
+        success:
+          type: boolean
+        message:
+          type: string
+
+    ApiErrorItem:
+      type: object
+      properties:
+        field:
+          type: string
+          nullable: true
+        message:
+          type: string
+
+    ApiError:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponseBase'
+        - type: object
+          properties:
+            errors:
+              type: array
+              items:
+                $ref: '#/components/schemas/ApiErrorItem'
+
+    ApiResponseNoData:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponseBase'
+        - type: object
+          properties:
+            data:
+              nullable: true
+
+    ApiResponseHealth:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponseBase'
+        - type: object
+          properties:
+            data:
+              type: object
+              properties:
+                status:
+                  type: string
+                timestamp:
+                  type: string
+                  format: date-time
+
+    RegisterRequest:
+      type: object
+      required: [fullName, email, password, phone]
+      properties:
+        fullName:
+          type: string
+          minLength: 2
+          maxLength: 150
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          minLength: 6
+          maxLength: 255
+        phone:
+          type: string
+          minLength: 8
+          maxLength: 20
+
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+
+    CurrentUser:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        fullName:
+          type: string
+        email:
+          type: string
+          format: email
+        phone:
+          type: string
+          nullable: true
+        avatarUrl:
+          type: string
+          nullable: true
+        role:
+          $ref: '#/components/schemas/RoleName'
+        status:
+          $ref: '#/components/schemas/UserStatus'
+
+    LoginResponse:
+      type: object
+      properties:
+        accessToken:
+          type: string
+        tokenType:
+          type: string
+          example: Bearer
+        expiresIn:
+          type: integer
+          example: 86400
+        user:
+          $ref: '#/components/schemas/CurrentUser'
+
+    ApiResponseRegister:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponseBase'
+        - type: object
+          properties:
+            data:
+              $ref: '#/components/schemas/CurrentUser'
+
+    ApiResponseLogin:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponseBase'
+        - type: object
+          properties:
+            data:
+              $ref: '#/components/schemas/LoginResponse'
+
+    ApiResponseCurrentUser:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponseBase'
+        - type: object
+          properties:
+            data:
+              $ref: '#/components/schemas/CurrentUser'
+
+    Category:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        name:
+          type: string
+        description:
+          type: string
+          nullable: true
+        parentId:
+          type: integer
+          format: int64
+          nullable: true
+        status:
+          type: string
+
+    ApiResponseCategoryList:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponseBase'
+        - type: object
+          properties:
+            data:
+              type: array
+              items:
+                $ref: '#/components/schemas/Category'
+
+    ProductImage:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        imageUrl:
+          type: string
+        isThumbnail:
+          type: boolean
+        sortOrder:
+          type: integer
+
+    ProductVariant:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        color:
+          type: string
+          nullable: true
+        size:
+          type: string
+          nullable: true
+        stockQuantity:
+          type: integer
+        basePrice:
+          type: number
+          format: double
+        salePrice:
+          type: number
+          format: double
+          nullable: true
+        status:
+          $ref: '#/components/schemas/VariantStatus'
+
+    ProductSummary:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        name:
+          type: string
+        sku:
+          type: string
+        brand:
+          type: string
+          nullable: true
+        thumbnail:
+          type: string
+          nullable: true
+        minPrice:
+          type: number
+          format: double
+        maxPrice:
+          type: number
+          format: double
+        status:
+          $ref: '#/components/schemas/ProductStatus'
+
+    ProductDetail:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        name:
+          type: string
+        sku:
+          type: string
+        description:
+          type: string
+          nullable: true
+        brand:
+          type: string
+          nullable: true
+        gender:
+          type: string
+          nullable: true
+        frameMaterial:
+          type: string
+          nullable: true
+        shape:
+          type: string
+          nullable: true
+        status:
+          $ref: '#/components/schemas/ProductStatus'
+        category:
+          $ref: '#/components/schemas/Category'
+        images:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProductImage'
+        variants:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProductVariant'
+
+    PageMeta:
+      type: object
+      properties:
+        page:
+          type: integer
+        size:
+          type: integer
+        totalElements:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+        first:
+          type: boolean
+        last:
+          type: boolean
+
+    ProductPageData:
+      type: object
+      properties:
+        content:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProductSummary'
+        page:
+          type: integer
+        size:
+          type: integer
+        totalElements:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+        first:
+          type: boolean
+        last:
+          type: boolean
+
+    ApiResponseProductPage:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponseBase'
+        - type: object
+          properties:
+            data:
+              $ref: '#/components/schemas/ProductPageData'
+
+    ApiResponseProductDetail:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponseBase'
+        - type: object
+          properties:
+            data:
+              $ref: '#/components/schemas/ProductDetail'
+
+    Address:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        receiverName:
+          type: string
+        receiverPhone:
+          type: string
+        province:
+          type: string
+        district:
+          type: string
+        ward:
+          type: string
+        detailAddress:
+          type: string
+        isDefault:
+          type: boolean
+
+    CreateAddressRequest:
+      type: object
+      required:
+        [receiverName, receiverPhone, province, district, ward, detailAddress, isDefault]
+      properties:
+        receiverName:
+          type: string
+          maxLength: 150
+        receiverPhone:
+          type: string
+          maxLength: 20
+        province:
+          type: string
+        district:
+          type: string
+        ward:
+          type: string
+        detailAddress:
+          type: string
+          maxLength: 255
+        isDefault:
+          type: boolean
+
+    UpdateAddressRequest:
+      allOf:
+        - $ref: '#/components/schemas/CreateAddressRequest'
+
+    ApiResponseAddress:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponseBase'
+        - type: object
+          properties:
+            data:
+              $ref: '#/components/schemas/Address'
+
+    ApiResponseAddressList:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponseBase'
+        - type: object
+          properties:
+            data:
+              type: array
+              items:
+                $ref: '#/components/schemas/Address'
+
+    CreatePrescriptionRequest:
+      type: object
+      required: [pd]
+      properties:
+        rightSphere:
+          type: string
+          nullable: true
+        rightCylinder:
+          type: string
+          nullable: true
+        rightAxis:
+          type: string
+          nullable: true
+        leftSphere:
+          type: string
+          nullable: true
+        leftCylinder:
+          type: string
+          nullable: true
+        leftAxis:
+          type: string
+          nullable: true
+        pd:
+          type: string
+        note:
+          type: string
+          nullable: true
+        fileUrl:
+          type: string
+          nullable: true
+          description: Optional previously uploaded file path
+
+    PrescriptionSummary:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        rightSphere:
+          type: string
+          nullable: true
+        leftSphere:
+          type: string
+          nullable: true
+        pd:
+          type: string
+        status:
+          $ref: '#/components/schemas/PrescriptionStatus'
+        createdAt:
+          type: string
+          format: date-time
+
+    PrescriptionDetail:
+      allOf:
+        - $ref: '#/components/schemas/PrescriptionSummary'
+        - type: object
+          properties:
+            rightCylinder:
+              type: string
+              nullable: true
+            rightAxis:
+              type: string
+              nullable: true
+            leftCylinder:
+              type: string
+              nullable: true
+            leftAxis:
+              type: string
+              nullable: true
+            note:
+              type: string
+              nullable: true
+            fileUrl:
+              type: string
+              nullable: true
+            reviewNote:
+              type: string
+              nullable: true
+            reviewedAt:
+              type: string
+              format: date-time
+              nullable: true
+            reviewedBy:
+              type: integer
+              format: int64
+              nullable: true
+
+    ApiResponsePrescription:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponseBase'
+        - type: object
+          properties:
+            data:
+              $ref: '#/components/schemas/PrescriptionSummary'
+
+    ApiResponsePrescriptionList:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponseBase'
+        - type: object
+          properties:
+            data:
+              type: array
+              items:
+                $ref: '#/components/schemas/PrescriptionSummary'
+
+    ApiResponsePrescriptionDetail:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponseBase'
+        - type: object
+          properties:
+            data:
+              $ref: '#/components/schemas/PrescriptionDetail'
+
+    ApiResponsePrescriptionUpload:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponseBase'
+        - type: object
+          properties:
+            data:
+              type: object
+              properties:
+                fileUrl:
+                  type: string
+
+    LensSummary:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        name:
+          type: string
+        lensType:
+          type: string
+          nullable: true
+        indexValue:
+          type: string
+          nullable: true
+        coating:
+          type: string
+          nullable: true
+        basePrice:
+          type: number
+          format: double
+
+    CartItem:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        productVariantId:
+          type: integer
+          format: int64
+        productName:
+          type: string
+        color:
+          type: string
+          nullable: true
+        size:
+          type: string
+          nullable: true
+        thumbnail:
+          type: string
+          nullable: true
+        lens:
+          $ref: '#/components/schemas/LensSummary'
+        prescriptionId:
+          type: integer
+          format: int64
+          nullable: true
+        quantity:
+          type: integer
+        unitPrice:
+          type: number
+          format: double
+        totalPrice:
+          type: number
+          format: double
+        orderType:
+          $ref: '#/components/schemas/OrderType'
+
+    Cart:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        userId:
+          type: integer
+          format: int64
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/CartItem'
+        totalAmount:
+          type: number
+          format: double
+        totalItems:
+          type: integer
+        updatedAt:
+          type: string
+          format: date-time
+
+    AddCartItemRequest:
+      type: object
+      required: [productVariantId, quantity, orderType]
+      properties:
+        productVariantId:
+          type: integer
+          format: int64
+        lensId:
+          type: integer
+          format: int64
+          nullable: true
+        prescriptionId:
+          type: integer
+          format: int64
+          nullable: true
+        quantity:
+          type: integer
+          minimum: 1
+        orderType:
+          $ref: '#/components/schemas/OrderType'
+
+    UpdateCartItemRequest:
+      type: object
+      required: [quantity]
+      properties:
+        quantity:
+          type: integer
+          minimum: 1
+
+    ApiResponseCart:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponseBase'
+        - type: object
+          properties:
+            data:
+              $ref: '#/components/schemas/Cart'
+
+    ApiResponseCartItemCreated:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponseBase'
+        - type: object
+          properties:
+            data:
+              type: object
+              properties:
+                cartItemId:
+                  type: integer
+                  format: int64
+
+    CheckoutRequest:
+      type: object
+      required: [addressId, paymentMethod]
+      properties:
+        addressId:
+          type: integer
+          format: int64
+        paymentMethod:
+          type: string
+          enum: [COD, MOCK_BANKING]
+        promotionCode:
+          type: string
+          nullable: true
+        note:
+          type: string
+          nullable: true
+
+    CheckoutResult:
+      type: object
+      properties:
+        orderId:
+          type: integer
+          format: int64
+        orderCode:
+          type: string
+        status:
+          $ref: '#/components/schemas/OrderStatus'
+        totalAmount:
+          type: number
+          format: double
+
+    ApiResponseCheckout:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponseBase'
+        - type: object
+          properties:
+            data:
+              $ref: '#/components/schemas/CheckoutResult'
+
+    OrderListItem:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        orderCode:
+          type: string
+        orderType:
+          $ref: '#/components/schemas/OrderType'
+        status:
+          $ref: '#/components/schemas/OrderStatus'
+        paymentStatus:
+          $ref: '#/components/schemas/PaymentStatus'
+        totalAmount:
+          type: number
+          format: double
+        createdAt:
+          type: string
+          format: date-time
+
+    MyOrderPageData:
+      type: object
+      properties:
+        content:
+          type: array
+          items:
+            $ref: '#/components/schemas/OrderListItem'
+        page:
+          type: integer
+        size:
+          type: integer
+        totalElements:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+        first:
+          type: boolean
+        last:
+          type: boolean
+
+    ApiResponseMyOrderPage:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponseBase'
+        - type: object
+          properties:
+            data:
+              $ref: '#/components/schemas/MyOrderPageData'
+
+    OrderItemDetail:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        productVariantId:
+          type: integer
+          format: int64
+        productName:
+          type: string
+        color:
+          type: string
+          nullable: true
+        size:
+          type: string
+          nullable: true
+        lensName:
+          type: string
+          nullable: true
+        prescriptionId:
+          type: integer
+          format: int64
+          nullable: true
+        quantity:
+          type: integer
+        unitPrice:
+          type: number
+          format: double
+        totalPrice:
+          type: number
+          format: double
+        itemType:
+          $ref: '#/components/schemas/OrderType'
+
+    OrderDetail:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        orderCode:
+          type: string
+        orderType:
+          $ref: '#/components/schemas/OrderType'
+        status:
+          $ref: '#/components/schemas/OrderStatus'
+        paymentMethod:
+          type: string
+        paymentStatus:
+          $ref: '#/components/schemas/PaymentStatus'
+        address:
+          $ref: '#/components/schemas/Address'
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/OrderItemDetail'
+        subtotal:
+          type: number
+          format: double
+        discountAmount:
+          type: number
+          format: double
+        shippingFee:
+          type: number
+          format: double
+        totalAmount:
+          type: number
+          format: double
+        note:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    ApiResponseOrderDetail:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponseBase'
+        - type: object
+          properties:
+            data:
+              $ref: '#/components/schemas/OrderDetail'
+
+    CancelOrderRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+          nullable: true
+
+    CreateReturnRequest:
+      type: object
+      required: [reason]
+      properties:
+        reason:
+          type: string
+          maxLength: 255
+        description:
+          type: string
+          nullable: true
+
+    ReturnRequestSummary:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        orderId:
+          type: integer
+          format: int64
+        reason:
+          type: string
+        description:
+          type: string
+          nullable: true
+        status:
+          $ref: '#/components/schemas/ReturnStatus'
+        requestedAt:
+          type: string
+          format: date-time
+
+    ApiResponseReturnRequest:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponseBase'
+        - type: object
+          properties:
+            data:
+              $ref: '#/components/schemas/ReturnRequestSummary'
+
+    StaffOrderListItem:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        orderCode:
+          type: string
+        customerId:
+          type: integer
+          format: int64
+        customerName:
+          type: string
+        customerEmail:
+          type: string
+        orderType:
+          $ref: '#/components/schemas/OrderType'
+        status:
+          $ref: '#/components/schemas/OrderStatus'
+        paymentStatus:
+          $ref: '#/components/schemas/PaymentStatus'
+        totalAmount:
+          type: number
+          format: double
+        createdAt:
+          type: string
+          format: date-time
+
+    StaffOrderPageData:
+      type: object
+      properties:
+        content:
+          type: array
+          items:
+            $ref: '#/components/schemas/StaffOrderListItem'
+        page:
+          type: integer
+        size:
+          type: integer
+        totalElements:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+        first:
+          type: boolean
+        last:
+          type: boolean
+
+    ApiResponseStaffOrderPage:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponseBase'
+        - type: object
+          properties:
+            data:
+              $ref: '#/components/schemas/StaffOrderPageData'
+
+    ReviewPrescriptionRequest:
+      type: object
+      required: [prescriptionStatus]
+      properties:
+        prescriptionStatus:
+          $ref: '#/components/schemas/PrescriptionStatus'
+        reviewNote:
+          type: string
+          nullable: true
+
+    UpdateOrderStatusRequest:
+      type: object
+      required: [status]
+      properties:
+        status:
+          $ref: '#/components/schemas/OrderStatus'
+        note:
+          type: string
+          nullable: true
+
+    CreateProductImageRequest:
+      type: object
+      required: [imageUrl]
+      properties:
+        imageUrl:
+          type: string
+        isThumbnail:
+          type: boolean
+          default: false
+        sortOrder:
+          type: integer
+          default: 0
+
+    CreateProductVariantRequest:
+      type: object
+      required: [stockQuantity, basePrice]
+      properties:
+        color:
+          type: string
+          nullable: true
+        size:
+          type: string
+          nullable: true
+        stockQuantity:
+          type: integer
+          minimum: 0
+        basePrice:
+          type: number
+          format: double
+        salePrice:
+          type: number
+          format: double
+          nullable: true
+        status:
+          $ref: '#/components/schemas/VariantStatus'
+
+    CreateProductRequest:
+      type: object
+      required: [name, sku, categoryId, variants]
+      properties:
+        name:
+          type: string
+          maxLength: 200
+        sku:
+          type: string
+          maxLength: 100
+        description:
+          type: string
+          nullable: true
+        brand:
+          type: string
+          nullable: true
+        gender:
+          type: string
+          nullable: true
+        frameMaterial:
+          type: string
+          nullable: true
+        shape:
+          type: string
+          nullable: true
+        status:
+          $ref: '#/components/schemas/ProductStatus'
+        categoryId:
+          type: integer
+          format: int64
+        images:
+          type: array
+          items:
+            $ref: '#/components/schemas/CreateProductImageRequest'
+        variants:
+          type: array
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/CreateProductVariantRequest'
+
+    UpdateProductRequest:
+      allOf:
+        - $ref: '#/components/schemas/CreateProductRequest'
+
+    ApiResponseCreatedId:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponseBase'
+        - type: object
+          properties:
+            data:
+              type: object
+              properties:
+                id:
+                  type: integer
+                  format: int64
+
+    Promotion:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        name:
+          type: string
+        code:
+          type: string
+        discountType:
+          type: string
+          enum: [PERCENT, FIXED]
+        discountValue:
+          type: number
+          format: double
+        startDate:
+          type: string
+          format: date-time
+        endDate:
+          type: string
+          format: date-time
+        minOrderValue:
+          type: number
+          format: double
+        status:
+          type: string
+
+    CreatePromotionRequest:
+      type: object
+      required: [name, code, discountType, discountValue, startDate, endDate]
+      properties:
+        name:
+          type: string
+        code:
+          type: string
+        discountType:
+          type: string
+          enum: [PERCENT, FIXED]
+        discountValue:
+          type: number
+          format: double
+        startDate:
+          type: string
+          format: date-time
+        endDate:
+          type: string
+          format: date-time
+        minOrderValue:
+          type: number
+          format: double
+          default: 0
+        status:
+          type: string
+          enum: [ACTIVE, INACTIVE]
+
+    UpdatePromotionRequest:
+      allOf:
+        - $ref: '#/components/schemas/CreatePromotionRequest'
+
+    PromotionPageData:
+      type: object
+      properties:
+        content:
+          type: array
+          items:
+            $ref: '#/components/schemas/Promotion'
+        page:
+          type: integer
+        size:
+          type: integer
+        totalElements:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+        first:
+          type: boolean
+        last:
+          type: boolean
+
+    ApiResponsePromotionPage:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponseBase'
+        - type: object
+          properties:
+            data:
+              $ref: '#/components/schemas/PromotionPageData'
+
+    DashboardData:
+      type: object
+      properties:
+        totalOrders:
+          type: integer
+        completedOrders:
+          type: integer
+        pendingOrders:
+          type: integer
+        cancelledOrders:
+          type: integer
+        revenue:
+          type: number
+          format: double
+        totalCustomers:
+          type: integer
+        lowStockProducts:
+          type: integer
+
+    ApiResponseDashboard:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponseBase'
+        - type: object
+          properties:
+            data:
+              $ref: '#/components/schemas/DashboardData'
+
+    AdminUserItem:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        fullName:
+          type: string
+        email:
+          type: string
+          format: email
+        phone:
+          type: string
+          nullable: true
+        role:
+          $ref: '#/components/schemas/RoleName'
+        status:
+          $ref: '#/components/schemas/UserStatus'
+        createdAt:
+          type: string
+          format: date-time
+
+    AdminUserPageData:
+      type: object
+      properties:
+        content:
+          type: array
+          items:
+            $ref: '#/components/schemas/AdminUserItem'
+        page:
+          type: integer
+        size:
+          type: integer
+        totalElements:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+        first:
+          type: boolean
+        last:
+          type: boolean
+
+    ApiResponseAdminUserPage:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponseBase'
+        - type: object
+          properties:
+            data:
+              $ref: '#/components/schemas/AdminUserPageData'
+
+    UpdateUserRoleRequest:
+      type: object
+      required: [roleName]
+      properties:
+        roleName:
+          $ref: '#/components/schemas/RoleName'
+
+    UpdateUserStatusRequest:
+      type: object
+      required: [status]
+      properties:
+        status:
+          $ref: '#/components/schemas/UserStatus'
